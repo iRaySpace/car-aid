@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/overpass@6.0.0'

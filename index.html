@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Car mirror simulator</title>
+    <meta name="claude:search" content="A 3D car mirror simulator, measured after the Toyota Wigo. Sit in the driver’s seat, turn both side mirrors and the inside rear-view mirror until they show what they should, then copy that setting to the real car with the step-by-step guide. Press Drive to go down a street and watch the traffic pass through the mirrors and the blind spots. In the top view, drag the other cars around and ask whether it is safe to turn or change lane. Also known as a blind spot trainer or mirror adjustment guide." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b4f9c'/%3E%3Cpath d='M4 17c1-6 6-9 12-9.500l8-.5c3 0 4 1.500 3.500 4l-2 9c-.6 2-1.600 2.800-3.500 3l-10 1.500c-3 .3-7-3-8-7.500z' fill='%23fff'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <svg hidden>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500" /></symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" /></symbol>
+    </svg>
+
+    <header>
+      <h1>Car mirror simulator</h1>
+      <fieldset class="switch" id="view">
+        <legend>View</legend>
+        <label><input type="radio" name="view" value="seat" id="view-seat" /><span>Driver’s seat</span></label>
+        <label><input type="radio" name="view" value="top" id="view-top" /><span>Top view</span></label>
+      </fieldset>
+      <button type="button" id="drive"><svg><use href="#play" /></svg><span>Drive</span></button>
+      <button type="button" id="open-guide">Do it in my car</button>
+    </header>
+
+    <main>
+      <section id="scene" aria-label="The road">
+        <canvas id="road" tabindex="0" role="application"></canvas>
+        <div id="tags"><p id="you">You</p></div>
+        <div class="tools" id="glances" role="group" aria-label="Look at">
+          <button type="button" data-glance="left">Left<span> mirror</span></button>
+          <button type="button" data-glance="ahead">Ahead</button>
+          <button type="button" data-glance="inside">Inside<span> mirror</span></button>
+          <button type="button" data-glance="right">Right<span> mirror</span></button>
+        </div>
+        <div class="tools" id="zoom" role="group" aria-label="Zoom">
+          <button type="button" data-zoom="1.25" aria-label="Zoom out"><svg><use href="#minus" /></svg></button>
+          <button type="button" data-zoom="0.8" aria-label="Zoom in"><svg><use href="#plus" /></svg></button>
+        </div>
+        <p id="notice" role="status">Loading the road…</p>
+      </section>
+
+      <section id="turn" class="card" aria-label="Can I turn?">
+        <fieldset class="switch" id="move">
+          <legend>What you want to do</legend>
+          <label><input type="radio" name="move" value="corner" id="move-corner" /><span>Turn a corner</span></label>
+          <label><input type="radio" name="move" value="lane" id="move-lane" /><span>Change lane</span></label>
+        </fieldset>
+        <div class="answer" data-side="left"></div>
+        <div class="answer" data-side="right"></div>
+      </section>
+
+      <section id="left" class="card mirror" aria-labelledby="left-title"></section>
+      <section id="right" class="card mirror" aria-labelledby="right-title"></section>
+      <section id="inside" class="card mirror" aria-labelledby="inside-title"></section>
+
+      <section id="traffic" class="card" aria-label="Other cars">
+        <div id="car-list">
+          <h2>Other cars</h2>
+          <button type="button" id="add-car"><svg><use href="#plus" /></svg>Add a car</button>
+          <ul id="cars"></ul>
+          <p id="no-cars">The road is empty. Add a car to test a turn.</p>
+        </div>
+        <div id="car-edit">
+          <div>
+            <button type="button" id="car-back" aria-label="Back to all cars"><svg><use href="#arrow" /></svg></button>
+            <h2 id="car-name"></h2>
+            <button type="button" id="car-remove">Remove</button>
+          </div>
+          <label for="car-speed">Speed <output id="car-speed-now" for="car-speed"></output></label>
+          <input type="range" id="car-speed" min="0" max="60" step="5" />
+          <label for="car-facing">Facing</label>
+          <select id="car-facing">
+            <option value="0">Same way</option>
+            <option value="180">Towards you</option>
+            <option value="270">To your left</option>
+            <option value="90">To your right</option>
+          </select>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="guide" aria-labelledby="guide-title" closedby="any">
+      <header>
+        <h2 id="guide-title">Do it in my car</h2>
+        <button type="button" id="close-guide" aria-label="Close"><svg><use href="#close" /></svg></button>
+      </header>
+      <p>Park on a level road and sit the way you always drive. Then match the simulator to your own seat.</p>
+      <div class="seat">
+        <label for="seat-back">Seat <output id="seat-back-now" for="seat-back"></output></label>
+        <input type="range" id="seat-back" step="0.01" aria-describedby="seat-distances" />
+        <label for="seat-up">Eye height <output id="seat-up-now" for="seat-up"></output></label>
+        <input type="range" id="seat-up" step="0.01" aria-describedby="seat-distances" />
+        <p id="seat-distances">
+          Move the sliders until these agree with your tape measure: eye to left mirror <b id="to-left"></b>, eye to right
+          mirror <b id="to-right"></b>, eye to ground <b id="to-ground"></b>.
+        </p>
+      </div>
+      <p>
+        Now make each mirror look like its picture. Hold the inside mirror by its frame, and turn the others with the
+        mirror switch or by pressing the edge of the glass. Keep your head still.
+      </p>
+      <div class="steps">
+        <section id="inside-step">
+          <h3>Inside mirror</h3>
+          <canvas id="guide-inside" role="img" aria-label="The inside mirror at the recommended setting"></canvas>
+          <ul>
+            <li>The rear window is in the middle, with a gap of <b id="inside-gap"></b> on both sides.</li>
+            <li>The horizon sits <b id="inside-horizon"></b> below the top edge.</li>
+            <li>Leave the anti-glare lever in its normal position while you do this.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Left mirror</h3>
+          <canvas id="guide-left" role="img" aria-label="The left mirror at the recommended setting"></canvas>
+          <ul>
+            <li>Your own car fills only the inner <b id="left-sliver"></b> of the glass.</li>
+            <li>The horizon sits <b id="left-horizon"></b> below the top edge.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Right mirror</h3>
+          <canvas id="guide-right" role="img" aria-label="The right mirror at the recommended setting"></canvas>
+          <ul>
+            <li>Your own car fills only the inner <b id="right-sliver"></b> of the glass.</li>
+            <li>The horizon sits <b id="right-horizon"></b> below the top edge.</li>
+          </ul>
+        </section>
+      </div>
+      <h3>Check it with a bottle</h3>
+      <p>
+        Stand a bottle on the ground 1 m out from the side of the car and <b id="bottle-back"></b> behind the back bumper.
+        You should see its foot near the bottom edge of the glass. Try both sides.
+      </p>
+      <h3>What still stays hidden</h3>
+      <p>
+        Next to you, <b id="left-hidden"></b> of the left lane and <b id="right-hidden"></b> of the right lane do not show
+        in the mirrors, even when they are set like this. Look over your shoulder before you move.
+      </p>
+      <p class="small">
+        Toyota does not publish the size of the glass or where your eyes are, so the centimetres are estimates, for glass
+        <span id="glass-sizes"></span>. If yours is different, match the pictures.
+      </p>
+    </dialog>
+
+    <template id="mirror-card">
+      <div class="head">
+        <h2></h2>
+        <button type="button" class="set">Use recommended</button>
+      </div>
+      <canvas class="glass" tabindex="0" role="application"></canvas>
+      <div class="checks" role="group">
+        <div data-check="landmark">
+          <button type="button" data-turn="-1 0" aria-label="Turn left"><svg><use href="#arrow" /></svg></button>
+          <button type="button" data-turn="1 0" aria-label="Turn right"><svg><use href="#arrow" /></svg></button>
+          <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+        </div>
+        <div data-check="horizon">
+          <button type="button" data-turn="0 1" aria-label="Tip up"><svg><use href="#arrow" /></svg></button>
+          <button type="button" data-turn="0 -1" aria-label="Tip down"><svg><use href="#arrow" /></svg></button>
+          <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+        </div>
+      </div>
+      <p class="hidden-road"></p>
+    </template>
+
+    <template id="answer">
+      <h2></h2>
+      <div class="verdict" role="status">
+        <p class="sign"></p>
+        <p class="why"></p>
+      </div>
+      <button type="button"></button>
+    </template>
+  </body>
+</html>

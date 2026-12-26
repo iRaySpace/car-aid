@@ -1,0 +1,263 @@
+/* Overpass is drawn after the lettering on road signs. */
+@font-face {
+  font-family: Overpass;
+  src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --panel: light-dark(#fff, #1f2225);
+  --field: light-dark(#edeff0, #2f3338);
+  --line: light-dark(#cfd4d7, #454b51);
+  --ink: light-dark(#15181a, #f0f1f1);
+  --soft: light-dark(#4f565c, #b3b9be);
+  --road: light-dark(#5b5f63, #35393d);
+  --sign: light-dark(#0b4f9c, #0d3f7a);
+  --blue: light-dark(#0b4f9c, #83bdf7);
+  --on-blue: light-dark(#fff, #0c1b2b);
+  --yes: light-dark(#0b6b36, #1b7f45);
+  --wait: #ffc02e;
+  --no: light-dark(#b3171f, #c4262e);
+  --good: light-dark(#0b6b36, #6fd598);
+  /* How tall a button is: enough for a finger. */
+  --hit: 2.75rem;
+  font: 400 1rem/1.4 Overpass, system-ui, sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+[hidden] { display: none !important; }
+
+body { background: var(--road); color: var(--ink); overflow-x: clip; }
+
+h1, h2, h3 { line-height: 1.15; font-weight: 700; text-wrap: balance; }
+h1 { font-size: clamp(1.125rem, 0.9rem + 0.9vw, 1.375rem); }
+h2 { font-size: 1.125rem; }
+h3 { font-size: 1rem; }
+b { font-weight: 700; }
+ul { list-style: none; padding: 0; }
+output, b { font-variant-numeric: tabular-nums; }
+canvas { display: block; }
+svg { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Controls */
+
+button, select {
+  min-height: var(--hit);
+  padding: 0.25rem 1rem 0;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+/* Safari only makes a menu as tall as asked without its own arrow, so this draws one. */
+select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%) right 1.25rem top 55% / 0.375rem 0.375rem no-repeat,
+    linear-gradient(135deg, currentcolor 50%, transparent 50%) right 0.875rem top 55% / 0.375rem 0.375rem no-repeat,
+    var(--field);
+}
+button svg { margin-top: -0.25rem; }
+button:hover, select:hover { border-color: var(--soft); }
+button:disabled { opacity: 0.55; cursor: default; border-color: transparent; }
+input[type='range'] { width: 100%; height: var(--hit); accent-color: var(--blue); cursor: pointer; }
+label { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 600; }
+output { font-weight: 400; color: var(--soft); }
+
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+header :focus-visible { outline-color: #fff; }
+
+/* Two choices side by side */
+.switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0.1875rem; border: 0; border-radius: 0.5rem; background: var(--field); }
+.switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.switch label { position: relative; }
+.switch input { position: absolute; inset: -0.1875rem 0; width: 100%; height: calc(100% + 0.375rem); opacity: 0; cursor: pointer; }
+.switch span { flex: 1; min-height: calc(var(--hit) - 0.375rem); padding: 0.1875rem 0.875rem 0; border-radius: 0.375rem; display: grid; place-items: center; text-align: center; white-space: nowrap; }
+.switch :checked + span { background: var(--blue); color: var(--on-blue); }
+.switch :focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* Top bar: a road sign */
+
+body > header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--sign); color: #fff;
+}
+body > header h1 { flex: 1; padding-top: 0.25rem; }
+body > header .switch { order: 1; flex: 1 1 calc(100% - 8rem); grid-auto-columns: auto; background: rgb(0 0 0 / 0.25); }
+body > header .switch span { padding-inline: 0.25rem; }
+body > header .switch :checked + span { background: #fff; color: #0b4f9c; }
+body > header .switch :focus-visible + span { outline-color: #fff; }
+#drive, #open-guide { background: #fff; color: #0b4f9c; }
+#drive { order: 1; min-width: 6.5rem; padding-inline: 0.75rem; }
+#drive svg { width: 1.25rem; height: 1.25rem; }
+
+/* The page: one column on a phone, two on a tablet, everything around the road on a computer */
+
+/* The top view is for moving cars, so their controls come right under it. */
+main:has([data-view='top']) :is(#scene, #traffic) { order: -1; }
+main { display: grid; gap: 0.75rem; padding: 0 0.75rem 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.card { background: var(--panel); border-radius: 0.625rem; padding: 1rem; }
+
+#scene { position: relative; overflow: clip; margin: 0 -0.75rem; aspect-ratio: 1 / 0.95; max-height: min(34rem, 100svh - 4rem); width: calc(100% + 1.5rem); background: #9db9d3; }
+#road { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+#road[data-view='top'] { touch-action: none; }
+#road:active { cursor: grabbing; }
+#road:focus-visible { outline-offset: -4px; }
+#notice { position: absolute; inset: 0; display: grid; place-content: center; padding: 2rem; text-align: center; font-weight: 600; color: #15181a; background: #dfe8ec; }
+
+.tools { position: absolute; top: 0.75rem; left: 50%; translate: -50%; display: flex; gap: 0.25rem; }
+.tools button { gap: 0.25em; background: var(--panel); white-space: nowrap; padding-inline: 0.875rem; }
+#zoom { inset: auto auto 0.75rem 0.75rem; translate: none; }
+
+/* Car names in the top view */
+.tag { position: absolute; left: 0; top: 0; min-height: 0; flex-direction: column; align-items: flex-start; gap: 0; padding: 0.375rem 0.5rem 0.125rem; background: var(--panel); font-size: 0.9375rem; line-height: 1.1; text-align: left; white-space: nowrap; touch-action: none; cursor: grab; }
+.tag::after { content: ''; position: absolute; inset: -0.375rem; }
+.tag span { font-size: 0.8125rem; font-weight: 400; }
+#you { position: absolute; left: 0; top: 0; color: #fff; font-size: 0.875rem; font-weight: 700; text-shadow: 0 0 3px #000; }
+#you, #tags { pointer-events: none; }
+.tag { pointer-events: auto; }
+.tag[aria-pressed='true'] { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.tag.unseen span, .unseen .pick span { color: light-dark(#b3171f, #ff9b9b); font-weight: 700; }
+
+/* Can I turn? */
+
+#turn { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+#turn .switch { grid-column: 1 / -1; justify-self: center; }
+.answer { display: grid; grid-template-rows: auto 1fr auto; gap: 0.5rem; }
+.answer button { justify-self: start; padding-inline: 0.75rem; }
+.verdict { display: grid; align-content: start; gap: 0.5rem 0.75rem; }
+.why, .verdict::after { grid-area: 2 / 1; font-size: 0.9375rem; line-height: 1.35; }
+/* The longest answer, unseen, so that the page does not jump when the answer changes on the road. */
+.verdict::after { content: 'The orange car would have to brake for you. No mirror shows it, even at the recommended setting.'; visibility: hidden; }
+@container (min-width: 34rem) {
+  .verdict { grid-template-columns: auto minmax(0, 1fr); }
+  .sign { align-self: center; }
+  .why, .verdict::after { grid-area: 1 / 2; align-self: center; }
+}
+
+/* The answer is a road sign: a stop sign, a warning sign or a green light. */
+.sign { position: relative; isolation: isolate; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; padding-top: 0.25rem; clip-path: var(--shape); background: var(--colour); color: #fff; font-size: 1.375rem; font-weight: 800; line-height: 1; }
+.sign::before, .sign::after { content: ''; position: absolute; z-index: -1; clip-path: var(--shape); }
+.sign::before { inset: 0.1875rem; background: currentColor; }
+.sign::after { inset: 0.3125rem; background: var(--colour); }
+.sign[data-answer='no'] { --colour: var(--no); --shape: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%); }
+.sign[data-answer='wait'] { --colour: var(--wait); --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); color: #15181a; font-size: 1.0625rem; }
+.sign[data-answer='yes'] { --colour: var(--yes); --shape: circle(50%); }
+
+/* A mirror */
+
+.mirror { display: grid; gap: 0.625rem; align-content: start; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.head h2 { padding-top: 0.25rem; }
+.set { padding-inline: 0.75rem; }
+.mirror:not([data-set='true']) .set { background: var(--blue); color: var(--on-blue); }
+.glass, .steps canvas { width: 100%; aspect-ratio: 7 / 5; border-radius: 0.375rem; background: var(--road); }
+#inside .glass, #guide-inside { aspect-ratio: 10 / 3; }
+.glass { touch-action: none; cursor: move; }
+/* Each thing to get right, beside the arrows that change it. */
+.checks { display: grid; gap: 0.5rem; }
+.checks div { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 0.25rem; }
+.checks button { width: var(--hit); padding: 0; touch-action: none; }
+.checks button svg { margin: 0; }
+.checks .wanted { background: var(--blue); color: var(--on-blue); }
+[data-turn='1 0'] svg { rotate: 90deg; }
+[data-turn='0 -1'] svg { rotate: 180deg; }
+[data-turn='-1 0'] svg { rotate: 270deg; }
+/* Always the same room for the words, so that nothing jumps while a button is held. */
+.checks p { display: flex; align-items: center; gap: 0.375rem; min-height: 3.9em; margin-left: 0.375rem; font-size: 0.9375rem; line-height: 1.3; }
+.checks p svg { display: none; width: 1.25rem; height: 1.25rem; color: var(--good); stroke-width: 3; }
+.checks .good p svg { display: block; }
+.hidden-road { font-size: 0.9375rem; color: var(--soft); }
+
+/* Other cars */
+
+#car-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+#cars, #no-cars { grid-column: 1 / -1; }
+#cars { display: grid; gap: 0.25rem; }
+.pick { width: 100%; justify-content: flex-start; padding-inline: 0.75rem; }
+.pick i { width: 1.125rem; height: 1.125rem; margin-top: -0.25rem; border-radius: 0.25rem; border: 1px solid var(--soft); background: var(--colour); }
+.pick span { margin-left: auto; font-size: 0.875rem; font-weight: 400; color: var(--soft); }
+#car-edit { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 1rem; }
+#car-edit div { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; }
+#car-edit h2 { flex: 1; padding-top: 0.25rem; }
+#car-edit label { min-width: 7rem; }
+#car-back { width: var(--hit); padding: 0; }
+#car-back svg { margin: 0; rotate: 270deg; }
+
+/* Do it in my car */
+
+dialog { width: min(48rem, 100% - 1.5rem); max-height: calc(100% - 1.5rem); margin: auto; padding: 0 1.25rem 1.25rem; border: 0; border-radius: 0.75rem; background: var(--panel); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgb(10 14 18 / 0.6); }
+dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--panel); }
+dialog h2 { font-size: 1.5rem; padding-top: 0.25rem; }
+dialog header button { width: var(--hit); padding: 0; }
+dialog header button svg { margin: 0; }
+dialog > header :focus-visible { outline-color: var(--blue); }
+dialog h3 { margin: 1.25rem 0 0.375rem; }
+dialog p { max-width: 62ch; }
+.seat { display: grid; align-items: center; gap: 0 1rem; margin-block: 0.75rem 1rem; padding: 0.75rem 1rem; border-radius: 0.625rem; background: var(--field); }
+.seat p { grid-column: 1 / -1; margin-top: 0.5rem; }
+.seat b { white-space: nowrap; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0 1.25rem; }
+#inside-step { grid-column: 1 / -1; }
+.steps ul { display: grid; gap: 0.375rem; margin-top: 0.625rem; padding-left: 1.125rem; list-style: disc; }
+.small { margin-top: 1.25rem; font-size: 0.9375rem; color: var(--soft); }
+
+/* Shorter names where there is little room beside each other. */
+@media (max-width: 39.99rem), (min-width: 68.75rem) and (max-width: 79.99rem) {
+  .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (max-width: 22rem) {
+  body > header .switch { font-size: 0.9375rem; }
+}
+
+@media (min-width: 40rem) {
+  main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scene, #turn, #inside, #traffic { grid-column: 1 / -1; }
+  #scene { aspect-ratio: 16 / 11; }
+  .seat { grid-template-columns: auto minmax(0, 1fr); }
+  .seat label { min-width: 13.5rem; }
+}
+
+@media (min-width: 56rem) {
+  body > header { gap: 1rem; }
+  #drive, body > header .switch { order: 0; flex: none; }
+  body > header .switch { grid-auto-columns: 1fr; }
+  body > header .switch span { padding-inline: 0.875rem; }
+}
+
+@media (min-width: 68.75rem) {
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 45rem; }
+  body > header { display: grid; grid-template-columns: 1fr auto auto 1fr; }
+  #open-guide { justify-self: end; }
+  main { grid-template: auto minmax(0, 1fr) / 20rem minmax(0, 1fr) 20rem; padding-top: 0.75rem; }
+  #scene { grid-area: 1 / 1 / -1 / -1; margin: -0.75rem; width: auto; aspect-ratio: auto; max-height: none; }
+  .tools, #zoom { inset: 1.5rem auto auto 50%; translate: -50%; }
+  .card { position: relative; padding: 0.75rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.3); }
+  .mirror { gap: 0.5rem; }
+  .checks p { min-height: 2.6em; }
+  .glass { aspect-ratio: 8 / 5; }
+  #left { grid-area: 1 / 1; }
+  #right { grid-area: 1 / 3; }
+  #inside { grid-area: 2 / 1; align-self: start; }
+  #traffic { grid-area: 2 / 3; align-self: start; max-height: 100%; overflow: auto; }
+  #turn { grid-area: 2 / 2; align-self: end; justify-self: center; width: min(100%, 44rem); }
+}
+
+/* A mouse needs less room than a finger, and this way three mirrors fit on a laptop. */
+@media (min-width: 68.75rem) and (pointer: fine) {
+  :root { --hit: 2.25rem; }
+}
