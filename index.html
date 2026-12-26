@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Car mirror simulator</title>
+    <title>Car Aid</title>
     <meta name="claude:search" content="A 3D car mirror simulator, measured after the Toyota Wigo. Sit in the driver’s seat, turn both side mirrors and the inside rear-view mirror until they show what they should, then copy that setting to the real car with the step-by-step guide. Press Drive to go down a street and watch the traffic pass through the mirrors and the blind spots. In the top view, drag the other cars around and ask whether it is safe to turn or change lane. Also known as a blind spot trainer or mirror adjustment guide." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b4f9c'/%3E%3Cpath d='M4 17c1-6 6-9 12-9.500l8-.5c3 0 4 1.500 3.500 4l-2 9c-.6 2-1.600 2.800-3.500 3l-10 1.500c-3 .3-7-3-8-7.500z' fill='%23fff'/%3E%3C/svg%3E" />
@@ -21,7 +21,7 @@
     </svg>
 
     <header>
-      <h1>Car mirror simulator</h1>
+      <h1>Car Aid</h1>
       <fieldset class="switch" id="view">
         <legend>View</legend>
         <label><input type="radio" name="view" value="seat" id="view-seat" /><span>Driver’s seat</span></label>
@@ -36,19 +36,25 @@
         <canvas id="road" tabindex="0" role="application"></canvas>
         <div id="tags"><p id="you">You</p></div>
         <div class="tools" id="glances" role="group" aria-label="Look at">
-          <button type="button" data-glance="left">Left<span> mirror</span></button>
-          <button type="button" data-glance="ahead">Ahead</button>
-          <button type="button" data-glance="inside">Inside<span> mirror</span></button>
-          <button type="button" data-glance="right">Right<span> mirror</span></button>
+          <button type="button" aria-controls="left">Left<span> mirror</span></button>
+          <button type="button" id="ahead">Ahead</button>
+          <button type="button" aria-controls="inside">Inside<span> mirror</span></button>
+          <button type="button" aria-controls="right">Right<span> mirror</span></button>
         </div>
         <div class="tools" id="zoom" role="group" aria-label="Zoom">
           <button type="button" data-zoom="1.25" aria-label="Zoom out"><svg><use href="#minus" /></svg></button>
           <button type="button" data-zoom="0.8" aria-label="Zoom in"><svg><use href="#plus" /></svg></button>
         </div>
         <p id="notice" role="status">Loading the road…</p>
+        <button type="button" id="open-turn" aria-controls="turn">
+          <span id="ask"></span>
+          <span data-side="left"><i class="sign"><svg role="img" aria-label="Left"><use href="#arrow" /></svg></i><b></b></span>
+          <span data-side="right"><i class="sign"><svg role="img" aria-label="Right"><use href="#arrow" /></svg></i><b></b></span>
+          <small></small>
+        </button>
       </section>
 
-      <section id="turn" class="card" aria-label="Can I turn?">
+      <section id="turn" class="card" aria-label="Can I turn?" hidden>
         <fieldset class="switch" id="move">
           <legend>What you want to do</legend>
           <label><input type="radio" name="move" value="corner" id="move-corner" /><span>Turn a corner</span></label>
@@ -58,11 +64,12 @@
         <div class="answer" data-side="right"></div>
       </section>
 
-      <section id="left" class="card mirror" aria-labelledby="left-title"></section>
-      <section id="right" class="card mirror" aria-labelledby="right-title"></section>
-      <section id="inside" class="card mirror" aria-labelledby="inside-title"></section>
+      <section id="left" class="card mirror" aria-labelledby="left-title" hidden></section>
+      <section id="right" class="card mirror" aria-labelledby="right-title" hidden></section>
+      <section id="inside" class="card mirror" aria-labelledby="inside-title" hidden></section>
 
-      <section id="traffic" class="card" aria-label="Other cars">
+      <button type="button" id="open-traffic" aria-controls="traffic">Other cars</button>
+      <section id="traffic" class="card" aria-label="Other cars" hidden>
         <div id="car-list">
           <h2>Other cars</h2>
           <button type="button" id="add-car"><svg><use href="#plus" /></svg>Add a car</button>
@@ -152,24 +159,26 @@
     </dialog>
 
     <template id="mirror-card">
-      <div class="head">
-        <h2></h2>
-        <button type="button" class="set">Use recommended</button>
-      </div>
-      <canvas class="glass" tabindex="0" role="application"></canvas>
-      <div class="checks" role="group">
-        <div data-check="landmark">
-          <button type="button" data-turn="-1 0" aria-label="Turn left"><svg><use href="#arrow" /></svg></button>
-          <button type="button" data-turn="1 0" aria-label="Turn right"><svg><use href="#arrow" /></svg></button>
-          <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+      <div>
+        <div class="head">
+          <h2></h2>
+          <button type="button" class="set">Use recommended</button>
         </div>
-        <div data-check="horizon">
-          <button type="button" data-turn="0 1" aria-label="Tip up"><svg><use href="#arrow" /></svg></button>
-          <button type="button" data-turn="0 -1" aria-label="Tip down"><svg><use href="#arrow" /></svg></button>
-          <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+        <canvas class="glass" tabindex="0" role="application"></canvas>
+        <div class="checks" role="group">
+          <div data-check="landmark">
+            <button type="button" data-turn="-1 0" aria-label="Turn left"><svg><use href="#arrow" /></svg></button>
+            <button type="button" data-turn="1 0" aria-label="Turn right"><svg><use href="#arrow" /></svg></button>
+            <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+          </div>
+          <div data-check="horizon">
+            <button type="button" data-turn="0 1" aria-label="Tip up"><svg><use href="#arrow" /></svg></button>
+            <button type="button" data-turn="0 -1" aria-label="Tip down"><svg><use href="#arrow" /></svg></button>
+            <p role="status"><svg><use href="#tick" /></svg><span></span></p>
+          </div>
         </div>
+        <p class="hidden-road"></p>
       </div>
-      <p class="hidden-road"></p>
     </template>
 
     <template id="answer">

@@ -1,7 +1,7 @@
 import type { Correction } from './setting.ts';
 import type { Turn } from './state.ts';
 import { OTHER_SIZE, type Move, type OtherCar, type Sight } from './traffic.ts';
-import { MIRRORS, sign, type MirrorName, type Seat, type Side } from './wigo.ts';
+import { MIRRORS, SIDES, sign, type MirrorName, type Seat, type Side } from './wigo.ts';
 
 /* Everything the page says that depends on the state. */
 
@@ -48,6 +48,15 @@ function whereToLook(sight: Sight | null, showsIfSet: boolean): string {
   if (sight === 'window') return 'You can see it through the window.';
   if (sight) return `Your ${sight} mirror shows it.`;
   return `No mirror shows it${showsIfSet ? '. The recommended setting would.' : ', even at the recommended setting.'}`;
+}
+
+/** What goes with the answers in short: the question, and a warning of what no mirror shows. */
+export function briefWords(move: Move, turns: Record<Side, Turn>): { question: string; unseen: string } {
+  const sides = SIDES.filter((side) => turns[side].car && !turns[side].sight);
+  return {
+    question: move === 'corner' ? 'Can I turn?' : 'Can I change lane?',
+    unseen: ['', `Hidden car on the ${sides[0]}`, 'Hidden cars on both sides'][sides.length]!,
+  };
 }
 
 /** Where a car can be seen, for its label. */

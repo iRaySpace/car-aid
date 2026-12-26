@@ -20,6 +20,10 @@ describe.each(seats)('the opening scene with the seat at $back back, $up up', (s
     expect(state.cars.every((car) => fits(car, state.cars))).toBe(true);
   });
 
+  it('starts with nothing open in front of the road', () => {
+    expect(state.open).toBeNull();
+  });
+
   it('hides a car on the left that the recommended setting shows', () => {
     expect(before.turns.left).toMatchObject({
       verdict: { answer: 'no', car: { name: 'Red car' } },

@@ -1,4 +1,4 @@
-# Spec: Car mirror simulator
+# Spec: Car Aid
 
 ## Objective
 
@@ -54,6 +54,17 @@ less of the next lane but leaves no reference, and one still has to look over th
 - On the road the question is whether you can change lane. "Turn a corner" takes you back to the crossing.
 - Opening the steps for the real car pauses the drive.
 
+## What is open
+
+- The road comes first. The controls of a mirror, the reasons behind "can I turn?", and the other cars open
+  when you press their button: one at a time, from the driver's seat and in the top view.
+- The button of a mirror also makes you look at it. The inside mirror opens in the same place as the reasons,
+  in the middle.
+- On the map, a press on a car opens its controls. Dragging it only moves it, so a mirror can stay open while
+  you watch what it shows.
+- The short answer is always there, on the road: yes, wait or no for each side, and a warning when no mirror
+  shows a car on that side.
+
 ## Tech stack and commands
 
 TypeScript (strict), three.js, Vite, Vitest. No framework.
@@ -101,6 +112,8 @@ WebGL, and are tested.
 - [x] "Use recommended" passes every check above, for every seat position the sliders allow.
 - [x] Other cars can be moved, turned, added and removed in the top view, and the mirrors update live.
 - [x] A car beside you gives "no"; an empty road gives "yes"; a car no mirror shows is called out.
+- [x] Nothing opens until you ask for it, and one press opens or closes a mirror, the reasons or the
+      other cars.
 - [x] While you drive, a car that passes shows in the inside mirror, then a side mirror, then the window, and
       the moment it is in none of them is called out.
 - [x] In 40 random streets, driven for 90 seconds each, no two cars ever touch.

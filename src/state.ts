@@ -9,11 +9,17 @@ import {
 import {
   MOVE_SPEED, NEXT_CAR_OUT, canTurn, fits, sightsOf, type Move, type OtherCar, type Sight, type Verdict,
 } from './traffic.ts';
-import { SIDES, allMirrors, bothSides, eyeAt, sign, type MirrorName, type Seat, type Side } from './wigo.ts';
+import { MIRRORS, SIDES, allMirrors, bothSides, eyeAt, sign, type MirrorName, type Seat, type Side } from './wigo.ts';
+
+/** What the driver can open: the controls of a mirror, the reasons behind the answer about turning, or the other cars. */
+export const PANELS = [...MIRRORS, 'turn', 'traffic'] as const;
+export type Panel = (typeof PANELS)[number];
 
 /** Everything the driver can change. */
 export interface State extends Trip {
   view: View;
+  /** The one panel that is open. The rest stay closed, to keep the road in sight. */
+  open: Panel | null;
   seat: Seat;
   aim: Record<MirrorName, Aim>;
   cars: OtherCar[];
@@ -119,6 +125,7 @@ export function start(seat: Seat): State {
   return {
     ...WAITING,
     view: 'seat',
+    open: null,
     seat,
     aim: allMirrors((name) => ({ pan: best[name].pan + off[name].pan, tilt: best[name].tilt + off[name].tilt })),
     // On the road, one of these passes you about every 20 seconds.
@@ -126,7 +133,8 @@ export function start(seat: Seat): State {
     picked: null,
     held: null,
     look: { yaw: 0, pitch: -7 },
-    map: { x: 0, z: 12, span: 48 },
+    // The cars start above what can open at the bottom.
+    map: { x: 0, z: 14, span: 52 },
   };
 }
 

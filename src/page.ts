@@ -2,13 +2,13 @@ import { Vector3 } from 'three';
 import type { Stage } from './scene/stage.ts';
 import { GLASS_MIDLINE, GLASS_SPAN, TARGET, blindStretch } from './setting.ts';
 import { placeMirror } from './optics.ts';
-import { MOST_CARS, type Findings, type State } from './state.ts';
+import { MOST_CARS, PANELS, type Findings, type State } from './state.ts';
 import { NEXT_CAR_OUT, OTHER_SIZE, type OtherCar } from './traffic.ts';
 import {
   GLASS_WIDTH, INSIDE_GLASS, MIRRORS, SEAT_RANGE, SIDES, WIGO, allMirrors, mirrorCentre, type MirrorName, type Side,
 } from './wigo.ts';
 import {
-  cm, fineCm, hiddenWords, horizonWords, landmarkWords, metres, seatWords, sightWords, turnWords,
+  briefWords, cm, fineCm, hiddenWords, horizonWords, landmarkWords, metres, seatWords, sightWords, turnWords,
 } from './words.ts';
 
 export function find<T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T {
@@ -55,7 +55,7 @@ export const guidePictures = allMirrors((name) => find<HTMLCanvasElement>(`#guid
 /* Keeping the page in step with the state */
 
 export function show(state: State, found: Findings): void {
-  const { view, move, driving } = state;
+  const { view, open, move, driving } = state;
   say(find('#drive span'), driving ? 'Pause' : 'Drive');
   find('#drive use').setAttribute('href', driving ? '#pause' : '#play');
   find<HTMLInputElement>(`#view-${view}`).checked = true;
@@ -64,11 +64,18 @@ export function show(state: State, found: Findings): void {
   road.ariaLabel =
     view === 'seat'
       ? 'View from the driver’s seat. Drag, or use the arrow keys, to look around.'
-      : 'View from above. Drag a car to move it. Drag the road, or use the arrow keys, to move the map.';
-  find('#glances').hidden = view !== 'seat';
+      : 'View from above. Drag a car to move it, or tap it to change it. Drag the road, or use the arrow keys, to move the map.';
+  find('#ahead').hidden = view !== 'seat';
   find('#zoom').hidden = find('#tags').hidden = view !== 'top';
+  for (const panel of PANELS) {
+    find(`#${panel}`).hidden = panel !== open;
+    find(`[aria-controls=${panel}]`).ariaExpanded = String(panel === open);
+  }
   for (const name of MIRRORS) showMirror(name, found);
   for (const side of SIDES) showAnswer(side, state, found);
+  const { question, unseen } = briefWords(move, found.turns);
+  say(find('#ask'), question);
+  say(find('#open-turn small'), unseen);
   showSeat(state, found);
   showTraffic(state, found);
 }
@@ -93,6 +100,7 @@ function showMirror(name: MirrorName, { fixes, hidden }: Findings): void {
   if (name !== 'inside') say(find('.hidden-road', card), hiddenWords(hidden[name]));
 }
 
+/** The answer for one side: in full, and in short on the button that opens it. */
 function showAnswer(side: Side, { move, driving }: State, { turns }: Findings): void {
   const box = find(`.answer[data-side=${side}]`);
   // On the road the answer keeps changing. A screen reader should not read out every one.
@@ -100,8 +108,11 @@ function showAnswer(side: Side, { move, driving }: State, { turns }: Findings): 
   const { question, answer, why } = turnWords(side, move, turns[side]);
   say(find('h2', box), question);
   const plate = find('.sign', box);
-  plate.dataset.answer = answer;
-  say(plate, { yes: 'Yes', wait: 'Wait', no: 'No' }[answer]);
+  const brief = find(`#open-turn [data-side=${side}]`);
+  const word = { yes: 'Yes', wait: 'Wait', no: 'No' }[answer];
+  plate.dataset.answer = find('.sign', brief).dataset.answer = answer;
+  say(plate, word);
+  say(find('b', brief), word);
   say(find('.why', box), why);
 }
 
@@ -130,7 +141,7 @@ function addLabels({ id, name, colour }: OtherCar): { row: HTMLElement; tag: HTM
     return made;
   };
   const [pick, tag, row] = [button('pick'), button('tag'), document.createElement('li')];
-  tag.title = 'Drag the car to move it, or use the arrow keys';
+  tag.title = 'Drag the car to move it, or use the arrow keys. Tap it to change its speed or the way it faces.';
   const swatch = document.createElement('i');
   swatch.style.setProperty('--colour', colour);
   pick.prepend(swatch);

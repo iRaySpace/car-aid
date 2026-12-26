@@ -92,7 +92,7 @@ try {
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
   stage = await Stage.create(road, picture());
   // A small screen starts closer to the car.
-  if (road.clientHeight < 500) state.map = { x: 0, z: 6, span: 30 };
+  if (road.clientHeight < 500) state.map = { x: 0, z: 8, span: 34 };
   draw(performance.now());
   notice.hidden = true;
   new ResizeObserver(() => change({})).observe(road);

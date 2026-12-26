@@ -1,4 +1,4 @@
-# Car mirror simulator
+# Car Aid
 
 Find the best setting for the mirrors of a Toyota Wigo on a screen, watch them work while you drive, then
 copy that setting to the real car.
@@ -14,16 +14,19 @@ npm run dev
 
 ## Use it
 
-1. **Driver's seat**: drag the view to look around. Turn each mirror by dragging its glass, with its
-   arrows, or with the arrow keys, until what it shows meets the yellow lines: the horizon in all three,
-   with your car's edge in the side mirrors and the rear window in the inside one. **Use recommended**
-   does it for you.
+1. **Driver's seat**: drag the view to look around. **Left**, **Inside** and **Right mirror** look at a
+   mirror and open its controls. The same button closes them again, and so does **Ahead**. Turn the mirror
+   by dragging its glass, with its arrows, or with the arrow keys, until what it shows meets the yellow
+   lines: the horizon in all three, with your car's edge in the side mirrors and the rear window in the
+   inside one. **Use recommended** does it for you.
 2. **Drive**: go straight on at 30 km/h and watch the traffic pass through the mirrors, the blind spots
    and your window. Pause whenever you like, to look around or to turn a mirror.
-3. **Top view**: drag other cars to where you want them, also while you drive. Pick one to change its
-   speed or the way it faces. Blue is the road your mirrors show; red is what they miss.
-4. **Can I turn left / right?** answers for the traffic around you, and says whether a mirror shows the
-   car that is in the way. On the road it is about changing lane.
+3. **Top view**: drag other cars to where you want them, also while you drive. Press one to change its
+   speed or the way it faces. **Other cars** lists them all, and adds new ones. Blue is the road your
+   mirrors show; red is what they miss. The mirror buttons work here too.
+4. **Can I turn?**, the small sign at the bottom of the road, answers for the traffic around you and warns
+   of a car that no mirror shows. Press it for the reasons, or to look over your shoulder. On the road it
+   is about changing lane.
 5. **Do it in my car**: match the simulator to your own seat with a tape measure, then make the real
    mirrors look like the pictures.
 

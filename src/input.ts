@@ -1,9 +1,9 @@
-import { MathUtils, type Vector3 } from 'three';
+import { MathUtils } from 'three';
 import { AREA } from './drive.ts';
 import { clampAim } from './optics.ts';
 import { closeUps, find, road } from './page.ts';
 import type { Stage, View } from './scene/stage.ts';
-import { WAITING, addCar, makeRoom, type Findings, type State } from './state.ts';
+import { PANELS, WAITING, addCar, makeRoom, type Findings, type State } from './state.ts';
 import { fits, gapTo, type Move, type OtherCar } from './traffic.ts';
 import { MIRRORS, SIDES, mirrorCentre, type MirrorName } from './wigo.ts';
 
@@ -28,12 +28,16 @@ const TURN_SPEED = 5;
 const KEY_TURN = 0.4;
 
 const LOOK_LIMIT = { yaw: 155, up: 25, down: -40 } as const;
+/** How far below each mirror to look, so that the inside one hangs clear of its controls. */
+const BELOW = { left: 0, right: 0, inside: 9 } as const;
 /** Over the shoulder, through the window behind the door pillar. */
 const SHOULDER = { left: -150, right: 122 } as const;
 /** How many metres the map can show from front to back. */
 const SPAN = { least: 10, most: 90 } as const;
 /** A press this many pixels from a car still takes hold of it. */
 const NEAR = 16;
+/** A press that moves fewer pixels than this is a tap: a finger is never quite still. */
+const TAP = 8;
 
 const ARROWS: Record<string, readonly [x: number, y: number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
@@ -42,7 +46,7 @@ const ARROWS: Record<string, readonly [x: number, y: number]> = {
 type Follow = (dx: number, dy: number, event: PointerEvent) => void;
 
 /** Follows a pointer from press to release. `begin` says what each move does, or nothing to let it go. */
-function onDrag(target: HTMLElement, begin: (event: PointerEvent) => Follow | undefined, end?: (id: number) => void): void {
+function onDrag(target: HTMLElement, begin: (event: PointerEvent) => Follow | undefined, end?: (event: PointerEvent) => void): void {
   target.addEventListener('pointerdown', (down) => {
     const follow = down.button === 0 ? begin(down) : undefined;
     if (!follow) return;
@@ -58,7 +62,7 @@ function onDrag(target: HTMLElement, begin: (event: PointerEvent) => Follow | un
     const stop = (event: PointerEvent) => {
       if (event.pointerId !== down.pointerId) return;
       watch.abort();
-      end?.(down.pointerId);
+      end?.(event);
     };
     target.addEventListener('pointermove', move, watch);
     target.addEventListener('pointerup', stop, watch);
@@ -153,15 +157,23 @@ export function listen({ stage, state, found, change }: Simulator): void {
     };
     requestAnimationFrame(step);
   };
-  const turnHeadTo = (point: Vector3) => {
-    const way = point.sub(found().eye).normalize();
-    turnHead(MathUtils.radToDeg(Math.atan2(way.x, -way.z)), MathUtils.radToDeg(Math.asin(way.y)));
+  const turnHeadTo = (name: MirrorName) => {
+    const way = mirrorCentre(name).sub(found().eye).normalize();
+    turnHead(MathUtils.radToDeg(Math.atan2(way.x, -way.z)), MathUtils.radToDeg(Math.asin(way.y)) - BELOW[name]);
   };
 
-  for (const button of document.querySelectorAll<HTMLElement>('[data-glance]')) {
-    const where = button.dataset.glance as MirrorName | 'ahead';
-    button.addEventListener('click', () => (where === 'ahead' ? turnHead(0, -7) : turnHeadTo(mirrorCentre(where))));
+  const openMirror = () => MIRRORS.find((name) => name === state.open);
+  for (const panel of PANELS) {
+    find(`[aria-controls=${panel}]`).addEventListener('click', () => {
+      change({ open: state.open === panel ? null : panel, picked: null });
+      const mirror = openMirror();
+      if (mirror && state.view === 'seat') turnHeadTo(mirror);
+    });
   }
+  find('#ahead').addEventListener('click', () => {
+    if (openMirror()) change({ open: null });
+    turnHead(0, -7);
+  });
   for (const side of SIDES) {
     const button = find(`.answer[data-side=${side}] button`);
     button.addEventListener('click', () => {
@@ -181,11 +193,16 @@ export function listen({ stage, state, found, change }: Simulator): void {
     if (fits({ ...car, ...place }, state.cars)) updateCar(id, place);
   };
 
+  /** The car under a finger that has not moved yet. Letting go of it there opens its controls. */
+  let tapped: number | null = null;
   const dragCar = (id: number, down: PointerEvent): Follow => {
     const { x, z } = state.cars.find((car) => car.id === id)!;
     const grabbed = stage().roadAt(down.clientX, down.clientY);
-    change({ picked: id, held: id });
+    tapped = id;
+    change({ held: id });
     return (_dx, _dy, event) => {
+      if (tapped !== null && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < TAP) return;
+      tapped = null;
       const now = stage().roadAt(event.clientX, event.clientY);
       moveCar(id, x + now.x - grabbed.x, z + now.z - grabbed.z);
     };
@@ -193,15 +210,15 @@ export function listen({ stage, state, found, change }: Simulator): void {
 
   /** Opens a car's controls, with the map in sight. */
   const openCar = (picked: number, cars = state.cars) => {
-    change({ cars, picked, view: 'top' });
+    change({ cars, picked, view: 'top', open: 'traffic' });
     afterDraw(() => {
       find('#car-back').focus({ preventScroll: true });
-      find('#scene').scrollIntoView({ block: 'nearest' });
+      for (const part of ['#scene', '#traffic']) find(part).scrollIntoView({ block: 'nearest' });
     });
   };
 
   const tags = find('#tags');
-  tags.addEventListener('click', (event) => event.detail === 0 && change({ picked: carOf(event) ?? null }));
+  tags.addEventListener('click', (event) => event.detail === 0 && openCar(carOf(event)!));
   tags.addEventListener('keydown', (event) => {
     const [id, arrow] = [carOf(event), ARROWS[event.key]];
     if (id === undefined || !arrow) return;
@@ -280,6 +297,7 @@ export function listen({ stage, state, found, change }: Simulator): void {
   };
   const onMap = (down: PointerEvent): Follow => {
     fingers.set(down.pointerId, down);
+    tapped = null; // Two fingers are not a tap.
     const id = fingers.size === 1 ? carUnder(down) : undefined;
     let follow: Follow = id === undefined ? pan : dragCar(id, down);
     return (dx, dy, event) => {
@@ -293,9 +311,12 @@ export function listen({ stage, state, found, change }: Simulator): void {
       zoom(before.apart / after.apart, after.spot);
     };
   };
-  const letGo = (id: number) => {
-    fingers.delete(id);
+  const letGo = ({ pointerId, type }: PointerEvent) => {
+    fingers.delete(pointerId);
     if (state.held !== null) change({ held: null });
+    // The phone can end a press too, for a call or a swipe of its own. That is not a tap.
+    if (tapped !== null && type === 'pointerup') openCar(tapped);
+    tapped = null;
   };
   onDrag(tags, onMap, letGo);
   onDrag(

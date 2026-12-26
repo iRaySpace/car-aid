@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Turn } from '../src/state.ts';
 import type { OtherCar } from '../src/traffic.ts';
 import { MIRRORS } from '../src/wigo.ts';
-import { hiddenWords, horizonWords, landmarkWords, seatWords, sightWords, turnWords } from '../src/words.ts';
+import { briefWords, hiddenWords, horizonWords, landmarkWords, seatWords, sightWords, turnWords } from '../src/words.ts';
 
 const car: OtherCar = { id: 0, name: 'Red car', colour: '#c00', x: 3, z: 4, heading: 0, speed: 30 };
 const turn = (answer: Turn['verdict']['answer'], sight: Turn['sight'], showsIfSet = true): Turn => ({
@@ -27,6 +27,25 @@ describe('the answer about a turn', () => {
 
   it('asks about moving over when changing lane', () => {
     expect(turnWords('left', 'lane', turn('yes', null)).question).toBe('Can I move left?');
+  });
+});
+
+describe('the answer in short', () => {
+  const clear: Turn = { ...turn('yes', null), car: null };
+
+  it('asks about what you want to do', () => {
+    expect(briefWords('corner', { left: clear, right: clear }).question).toBe('Can I turn?');
+    expect(briefWords('lane', { left: clear, right: clear }).question).toBe('Can I change lane?');
+  });
+
+  it.each([
+    ['', { left: clear, right: clear }],
+    ['', { left: turn('no', 'left'), right: turn('wait', 'window') }],
+    ['Hidden car on the left', { left: turn('no', null), right: clear }],
+    ['Hidden car on the right', { left: turn('wait', 'inside'), right: turn('yes', null) }],
+    ['Hidden cars on both sides', { left: turn('no', null), right: turn('wait', null, false) }],
+  ])('warns of what no mirror shows, even with the way clear: "%s"', (unseen, turns) => {
+    expect(briefWords('corner', turns).unseen).toBe(unseen);
   });
 });
 
